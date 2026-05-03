@@ -57,6 +57,7 @@ export def normalize-stage [stage: any] {
     if $stage == null { return null }
     let s = ($stage | into string)
     match $s {
+        '0'                   => null         # explicit no-stage
         '1'   | 'research'    => 'research'
         '2'   | 'beta'        => 'beta'
         '3'   | 'certified'   => 'certified'
@@ -117,20 +118,26 @@ const VALID_STAGES = ['research' 'beta' 'certified' 'hazard-low' 'hazard-high' '
 
 # Parse a single entry from a [sections.X] array. Supports two forms:
 #   "compoet"        → { name: "compoet", stage: null }
+#   "0:compoet"      → { name: "compoet", stage: null }          (explicit no-stage)
 #   "3:compoet"      → { name: "compoet", stage: "certified" }   (numeric alias)
 #   "research:foo"   → { name: "foo",     stage: "research" }    (canonical)
 #   "abc:foo"        → { name: "abc:foo", stage: null }          (unknown prefix → entry is the name)
 #
-# This lets the user assign a stage inline alongside the section listing
-# without needing a separate [stages] block or [overrides.<name>].stage.
-# Useful for one-off stage tagging when the project's stage is tied to
-# editorial decisions about where it sits in the catalog. resolve-stage
-# treats it as a tier between override and .git-meta.
+# `0:` is the visual-uniformity sigil — splits the prefix off cleanly so
+# the block stays column-aligned while contributing no stage info (chain
+# falls through to .git-meta / other tiers as if there were no prefix).
+# The actual stage values: 1/2/3 (research/beta/certified), -1/-2
+# (hazard-low/high), archived, or the canonical names spelled out.
+#
+# resolve-stage treats inline prefix as a tier between override and .git-meta.
 export def parse-section-entry [entry: string] {
     let colon_idx = ($entry | str index-of ':')
     if $colon_idx < 0 { return { name: $entry, stage: null } }
     let prefix = ($entry | str substring 0..($colon_idx - 1))
     let rest = ($entry | str substring ($colon_idx + 1)..)
+    # `0:` is the explicit no-stage sigil — recognized as a valid prefix
+    # split, contributes no stage info.
+    if $prefix == '0' { return { name: $rest, stage: null } }
     let normalized = (normalize-stage $prefix)
     if $normalized in $VALID_STAGES {
         { name: $rest, stage: $normalized }
