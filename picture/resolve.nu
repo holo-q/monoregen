@@ -84,10 +84,29 @@ export def resolve-display-name [project: record, orgmap: record] {
 # null. All returned values pass through normalize-stage so callers always
 # see the canonical form regardless of the spelling in orgmap.toml. See
 # orgmap.nu for the alias table (1/2/3/-1/-2 → canonical).
+#
+# Resolution chain:
+#   1. [overrides.<name>].stage          — explicit per-project escape hatch
+#   2. [sections.<ws>] inline "N:name"   — editorial assignment alongside section
+#   3. <project>/.git-meta stage         — project-author-owned local file
+#   4. [stages.<level>] bulk array       — broad lifecycle tagging
 export def resolve-stage [project: record, orgmap: record] {
     let override = ($orgmap.overrides? | default {} | get --optional $project.name)
     let from_override = ($override | default {} | get --optional stage)
     if (($from_override | default '' | into string) | str length) > 0 { return (normalize-stage $from_override) }
+    # Inline section prefix: scan all [sections.X] arrays for an entry like
+    # "3:projectname". Lets the user tag stage alongside the section
+    # listing without a separate block — handy for one-off editorial
+    # decisions where stage and section are co-curated.
+    let sections = ($orgmap.sections? | default {})
+    for section_key in ($sections | columns) {
+        for entry in ($sections | get $section_key) {
+            let parsed = (parse-section-entry $entry)
+            if $parsed.name == $project.name and $parsed.stage != null {
+                return $parsed.stage
+            }
+        }
+    }
     let from_meta = ($project.git_meta | default {} | get --optional stage)
     if (($from_meta | default '' | into string) | str length) > 0 { return (normalize-stage $from_meta) }
     # [stages] lookup: scan each level's array for this project's name. Each
@@ -118,11 +137,15 @@ export def resolve-section [project: record, orgmap: record] {
     if (($from_meta | default '') | str length) > 0 { return $from_meta }
     # [sections] lookup: scan each section's array for this project's name.
     # First match wins; section keys must exist in [workspaces.<key>] for
-    # the project to actually render.
+    # the project to actually render. Each entry passes through
+    # parse-section-entry so inline-stage prefixes ("3:foo") match by name.
     let sections = ($orgmap.sections? | default {})
     for section_key in ($sections | columns) {
-        let members = ($sections | get $section_key)
-        if ($project.name in $members) { return $section_key }
+        for entry in ($sections | get $section_key) {
+            if (parse-section-entry $entry).name == $project.name {
+                return $section_key
+            }
+        }
     }
     # On-disk workspace default — applies only to local projects.
     if ($project.workspace != null) {
@@ -153,7 +176,9 @@ export def project-tags [project: record, orgmap: record, gh_descs: record, gh_o
 
     let in_sections = (
         ($orgmap.sections? | default {} | columns)
-        | any {|k| ($project.name in ($orgmap.sections | get $k)) }
+        | any {|k|
+            ($orgmap.sections | get $k) | any {|e| (parse-section-entry $e).name == $project.name }
+        }
     )
     let in_overrides = (($orgmap.overrides? | default {} | get --optional $project.name) != null)
     if $in_sections or $in_overrides { $tags = ($tags | append 'orgmap') }

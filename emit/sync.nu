@@ -56,24 +56,32 @@ export def build-sections-block [picture: record] {
         | each {|w| $w.key }
     )
 
-    # Preserve user-curated order: keep existing entries from the current
-    # [sections.<ws>] in their hand-edited order, drop ones that no longer
-    # resolve to this section, and append newly-found projects at the end
-    # sorted alphabetically. This way the array doubles as an editorial
-    # sort tool — emit/readme.nu uses array index as a tiebreaker.
+    # Preserve user-curated order AND inline stage prefixes: each existing
+    # entry parses to {name, stage}; we match by name against the resolved
+    # set but write back the original entry string (so "3:compoet" survives
+    # through sync, retaining its inline stage assignment). New entries
+    # added since the last sync get appended bare-named — the user can
+    # promote them to "N:name" form by hand if they want stage tagging.
     let existing_sections = ($orgmap.sections? | default {})
     let blocks = (
         $ws_keys | each {|ws|
             let resolved_set = ($by_section | get --optional $ws | default [] | each {|e| $e.name } | uniq)
             if ($resolved_set | length) == 0 { return null }
             let prev_order = ($existing_sections | get --optional $ws | default [])
-            # Step 1: keep prev-order entries that are still valid.
-            let kept = ($prev_order | where {|n| $n in $resolved_set })
-            # Step 2: new entries (in resolved_set, not in kept) — sorted
-            # alphabetical, appended at end.
-            let new_entries = ($resolved_set | where {|n| not ($n in $kept) } | sort)
-            let names = ($kept | append $new_entries)
-            let lines = ($names | each {|n| ('    "' + $n + '",') } | str join "\n")
+            # Map each prior entry through parse-section-entry — preserve
+            # the original string (with prefix) when we keep an entry.
+            let prev_parsed = ($prev_order | each {|e|
+                let p = (parse-section-entry $e)
+                { name: $p.name, original: $e }
+            })
+            let prev_names = ($prev_parsed | each {|p| $p.name })
+            # Step 1: keep prev-order entries (with prefix) that still resolve.
+            let kept = ($prev_parsed | where {|p| $p.name in $resolved_set } | each {|p| $p.original })
+            # Step 2: new entries (in resolved_set, not in prev) — sorted
+            # alphabetical, appended at end without stage prefix.
+            let new_entries = ($resolved_set | where {|n| not ($n in $prev_names) } | sort)
+            let entries = ($kept | append $new_entries)
+            let lines = ($entries | each {|e| ('    "' + $e + '",') } | str join "\n")
             ($ws + ' = [' + "\n" + $lines + "\n" + ']')
         }
         | compact

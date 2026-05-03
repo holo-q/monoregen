@@ -110,3 +110,31 @@ export def stage-rank [stage: any] {
         _             => 6
     }
 }
+
+# Canonical stage names — used to validate that a section-entry prefix
+# is actually a stage and not a leading colon-bearing project name.
+const VALID_STAGES = ['research' 'beta' 'certified' 'hazard-low' 'hazard-high' 'archived']
+
+# Parse a single entry from a [sections.X] array. Supports two forms:
+#   "compoet"        → { name: "compoet", stage: null }
+#   "3:compoet"      → { name: "compoet", stage: "certified" }   (numeric alias)
+#   "research:foo"   → { name: "foo",     stage: "research" }    (canonical)
+#   "abc:foo"        → { name: "abc:foo", stage: null }          (unknown prefix → entry is the name)
+#
+# This lets the user assign a stage inline alongside the section listing
+# without needing a separate [stages] block or [overrides.<name>].stage.
+# Useful for one-off stage tagging when the project's stage is tied to
+# editorial decisions about where it sits in the catalog. resolve-stage
+# treats it as a tier between override and .git-meta.
+export def parse-section-entry [entry: string] {
+    let colon_idx = ($entry | str index-of ':')
+    if $colon_idx < 0 { return { name: $entry, stage: null } }
+    let prefix = ($entry | str substring 0..($colon_idx - 1))
+    let rest = ($entry | str substring ($colon_idx + 1)..)
+    let normalized = (normalize-stage $prefix)
+    if $normalized in $VALID_STAGES {
+        { name: $rest, stage: $normalized }
+    } else {
+        { name: $entry, stage: null }
+    }
+}

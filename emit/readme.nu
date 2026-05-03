@@ -112,8 +112,11 @@ export def render-projects-section [picture: record] {
             # The report path uses a different sort (no [sections] tiebreaker)
             # so its row order stays predictable for diffing/scanning.
             let sec_arr = ($orgmap.sections? | default {} | get --optional $ws.key | default [])
+            # Each section entry may carry an inline-stage prefix
+            # ("3:compoet"); normalize to the bare name for index lookup.
+            let sec_names = ($sec_arr | each {|e| (parse-section-entry $e).name })
             let sorted = ($entries | sort-by {|p|
-                let matches = ($sec_arr | enumerate | where {|r| $r.item == $p.name })
+                let matches = ($sec_names | enumerate | where {|r| $r.item == $p.name })
                 let idx = if ($matches | length) > 0 { $matches.0.index } else { 999 }
                 [
                     (stage-rank ($p.stage | default null))

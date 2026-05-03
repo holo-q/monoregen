@@ -67,7 +67,28 @@ See `examples/orgmap.toml` for an annotated reference. The schema in brief:
 |---|---|
 | description | `[overrides.<name>].description` → `<project>/.git-meta` → `gh repo` description (when `gh_fallback=true`) → empty cell |
 | section     | `[overrides.<name>].section` → `<project>/.git-meta.section` → `[sections.<workspace>]` array → on-disk workspace → `[scan].default_section` |
-| stage       | `[overrides.<name>].stage` → `<project>/.git-meta.stage` → `[stages.<level>]` array → null |
+| stage       | `[overrides.<name>].stage` → `[sections.<workspace>]` inline prefix → `<project>/.git-meta.stage` → `[stages.<level>]` array → null |
+
+### Inline stage prefixes in `[sections]`
+
+Section entries support an optional `<stage>:` prefix to assign a lifecycle
+stage alongside the section listing — handy for one-off editorial decisions
+where stage and section are co-curated. Both numeric aliases and canonical
+names work:
+
+```toml
+[sections]
+repo-kit = [
+  "transq",             # bare name — stage falls through to other tiers
+  "3:compoet",          # stage = certified
+  "research:foom",      # stage = research
+  "-2:hazardous-fork",  # stage = hazard-high
+]
+```
+
+The prefix survives `monoregen sync` round-trips and overrides any value in
+`[stages.<level>]` or `<project>/.git-meta`. `[overrides.<name>].stage` still
+wins (dedicated escape hatch).
 
 ## Public-render gate
 
