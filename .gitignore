@@ -1,0 +1,6 @@
+# Per-machine artifacts written alongside output repos.
+.gh-cache.json
+.manifest.json
+
+# Local scratch
+/tmp/
