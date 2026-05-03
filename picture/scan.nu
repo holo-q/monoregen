@@ -11,7 +11,7 @@
 # records via per-field chains.
 #
 # Pure-ish module: hits the filesystem (ls + git subprocess) but takes the
-# repomap record explicitly. No internal monoregen deps.
+# orgmap record explicitly. No internal monoregen deps.
 
 # Parse `git@github.com:org/repo.git` and `https://github.com/org/repo.git`
 # into `org/repo`. Returns null when origin is missing or not GitHub.
@@ -31,7 +31,7 @@ export def gh-repo-from-remote [project_path: string] {
 
 # Load the optional `.git-meta` file at the project root. This is a
 # per-project author-owned TOML record that supplies description / tagline /
-# stage / section without needing a repomap override. Returns null when
+# stage / section without needing a orgmap override. Returns null when
 # missing. Resolution chains in resolve.nu consult this between override
 # and gh-fallback tiers.
 export def load-git-meta [project_path: string] {
@@ -45,13 +45,15 @@ export def load-git-meta [project_path: string] {
 #   - non-directories are skipped
 #   - container folders (no `.git` inside) are skipped — see repo-cosmic
 #     which holds nested cosmic-* clones but is itself just a folder
-#   - blacklist names from `[scan].blacklist` are dropped
+#
+# Blacklist is NOT applied here — build.nu's status field carries it as
+# 'blacklisted' so the diagnostic report can surface those entries. Filter
+# happens at the rendering tier, not the scan tier. Single scan source.
 #
 # Cross-root duplicates are deduped first-match-wins, so `[scan].roots`
 # order is meaningful.
-export def scan-projects [repomap: record] {
-    let blacklist = ($repomap.scan.blacklist? | default [])
-    let roots = ($repomap.scan.roots | each {|r| $r | path expand })
+export def scan-projects [orgmap: record] {
+    let roots = ($orgmap.scan.roots | each {|r| $r | path expand })
 
     $roots | each {|root|
         if not ($root | path exists) {
@@ -70,7 +72,6 @@ export def scan-projects [repomap: record] {
             # Parallelize: each project requires a `git remote get-url origin`
             # subprocess (~10ms per repo, but ~70 repos serial = noticeable).
             let name = ($d.name | path basename)
-            if ($name in $blacklist) { return null }
             let gh_repo = (gh-repo-from-remote $d.name)
             let git_meta = (load-git-meta $d.name)
             {
@@ -91,18 +92,19 @@ export def scan-projects [repomap: record] {
 # scanned root. This pulls the "ghost" upstream projects into the same
 # resolution pipeline as locally-scanned ones — overrides and gh fallback
 # both apply, so the rendered list reflects the FULL org, not just what's
-# checked out locally. Section comes from override OR scan.default_section.
+# checked out locally.
+#
+# Like scan-projects, blacklist is NOT applied — build.nu classifies them
+# as 'blacklisted' so the report can show them. Single source of truth.
 export def synth-upstream-projects [
     repos: list
     local_projects: list
-    repomap: record
+    orgmap: record
 ] {
-    let gh_org = $repomap.scan.gh_org
-    let blacklist = ($repomap.scan.blacklist? | default [])
+    let gh_org = $orgmap.scan.gh_org
     let local_gh_repos = ($local_projects | each {|p| $p.gh_repo } | compact)
 
     $repos | each {|r|
-        if ($r.name in $blacklist) { return null }
         let full = ($gh_org + '/' + $r.name)
         if ($full in $local_gh_repos) { return null }
         {

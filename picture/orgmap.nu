@@ -1,40 +1,39 @@
 # picture/orgmap.nu — config loading + workspace ordering + stage normalization.
 #
 # Leaf module of the picture/ tier — no internal dependencies. Owns:
-#   - load-repomap          parse the TOML config file at a user-supplied path
+#   - load-orgmap          parse the TOML config file at a user-supplied path
 #   - workspace-order       resolve a workspace's display priority
 #   - normalize-stage       fold numeric/string aliases to canonical stage names
 #   - stage-emoji           plain emoji for HTML/markdown render
 #   - stage-icon            ANSI-colored emoji for terminal report
 #   - stage-rank            sort key (low = high priority)
 #
-# The variable name throughout the package is `repomap` — matches the canonical
-# config filename (`repomap.toml`). The earlier holo-q-only term was "orgmap";
-# this file's name is kept for human navigation but the contents have been
-# renamed everywhere.
+# The variable name throughout monoregen is `orgmap` — matches the canonical
+# config filename `orgmap.toml`. The config maps out an organization (today
+# meaning a set of repos; later potentially other org-level concerns).
 
-# Read the repomap config from disk. Path may use `~` — `path expand` handles
+# Read the orgmap config from disk. Path may use `~` — `path expand` handles
 # the home dir. Errors loudly when the file is missing, since every command
 # ultimately depends on this load.
-export def load-repomap [path: string] {
+export def load-orgmap [path: string] {
     let target = ($path | path expand)
     if not ($target | path exists) {
-        error make { msg: $"repomap not found at ($target)" }
+        error make { msg: $"orgmap not found at ($target)" }
     }
     open $target
 }
 
 # Workspace display order — uses three-tier resolution so the user can control
-# sequence by hand-arranging the [sections] block in repomap.toml:
+# sequence by hand-arranging the [sections] block in orgmap.toml:
 #   1. [workspaces.<key>].order        — explicit override (any integer)
 #   2. position of <key> in [sections] — TOML preserves insertion order,
 #                                        which nu's `columns` exposes
 #   3. 999 fallback                    — sorts last when neither is set
-export def workspace-order [repomap: record, key: string] {
-    let meta = ($repomap.workspaces | get --optional $key | default {})
+export def workspace-order [orgmap: record, key: string] {
+    let meta = ($orgmap.workspaces | get --optional $key | default {})
     let explicit = ($meta | get --optional order)
     if $explicit != null { return $explicit }
-    let sections_keys = ($repomap.sections? | default {} | columns)
+    let sections_keys = ($orgmap.sections? | default {} | columns)
     let matches = ($sections_keys | enumerate | where {|e| $e.item == $key })
     if ($matches | length) > 0 { return $matches.0.index }
     999
@@ -43,7 +42,7 @@ export def workspace-order [repomap: record, key: string] {
 # Numeric / shorthand stage aliases. The canonical names ("research" / "beta"
 # / "certified" / "hazard-low" / "hazard-high" / "archived") remain the keys
 # everywhere internally; this map lets the user spell them more tersely in
-# repomap.toml — handy for `[overrides.<name>].stage = 1` and bulk
+# orgmap.toml — handy for `[overrides.<name>].stage = 1` and bulk
 # `[stages.1] = [...]`. Aliases are applied before any stage→emoji /
 # stage→rank lookup so the rest of the pipeline sees only canonical names.
 #

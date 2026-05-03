@@ -10,7 +10,7 @@
 # keyed by (gh_org, cache_path) so swapping orgs invalidates automatically.
 #
 # Pure module — no internal deps. Callers pass the gh org name + cache path
-# explicitly; nothing is read from the repomap config in here.
+# explicitly; nothing is read from the orgmap config in here.
 
 # ─── repo list ─────────────────────────────────────────────────────────
 

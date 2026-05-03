@@ -5,19 +5,19 @@ metadata into one canonical picture, emit it as a public-facing README, a Claude
 Code plugin marketplace JSON, a diagnostic terminal report, and back into the
 config itself.
 
-Built on [nushell](https://www.nushell.sh/). Single config file (`repomap.toml`)
+Built on [nushell](https://www.nushell.sh/). Single config file (`orgmap.toml`)
 is the source of truth; everything else is derived.
 
 ## What it produces
 
-Given a `repomap.toml` describing your org's GitHub identity, workspace layout,
+Given an `orgmap.toml` describing your org's GitHub identity, workspace layout,
 and per-project overrides, monoregen will (re)generate:
 
 | Subcommand | Output |
 |---|---|
 | `write`   | `README.md` projects section + `marketplace.json` + manifest snapshot |
 | `report`  | terminal diagnostic — every project enumerated with status icons |
-| `sync`    | rewrites the `[sections]` block in `repomap.toml` to inscribe every repo |
+| `sync`    | rewrites the `[sections]` block in `orgmap.toml` to inscribe every repo |
 | `git`     | per-repo branch / ahead-behind / dirty / age summary |
 | `preview` | live: `watchexec` regen + `gh-markdown-preview` server with auto-reload |
 | `watch`   | regen-only watcher (no preview server) |
@@ -30,26 +30,26 @@ Clone anywhere, then either:
 
 ```sh
 # Direct invocation
-nu /path/to/monoregen/monoregen.nu <subcommand> --config /path/to/repomap.toml
+nu /path/to/monoregen/monoregen.nu <subcommand> --config /path/to/orgmap.toml
 
 # Or alias it for convenience
 alias monoregen='nu /path/to/monoregen/monoregen.nu'
-monoregen write --config ./repomap.toml
+monoregen write --config ./orgmap.toml
 ```
 
 ## Quick start
 
 ```sh
-cp examples/repomap.toml ./repomap.toml
-$EDITOR repomap.toml                       # set [scan].gh_org and [output] paths
-monoregen write   --config ./repomap.toml  # populate artifacts
-monoregen report  --config ./repomap.toml  # see what was produced
-monoregen preview --config ./repomap.toml  # live edit ↔ render loop
+cp examples/orgmap.toml ./orgmap.toml
+$EDITOR orgmap.toml                       # set [scan].gh_org and [output] paths
+monoregen write   --config ./orgmap.toml  # populate artifacts
+monoregen report  --config ./orgmap.toml  # see what was produced
+monoregen preview --config ./orgmap.toml  # live edit ↔ render loop
 ```
 
 ## Configuration shape
 
-See `examples/repomap.toml` for an annotated reference. The schema in brief:
+See `examples/orgmap.toml` for an annotated reference. The schema in brief:
 
 | Block | Purpose |
 |---|---|
@@ -96,7 +96,7 @@ emit/                     TIER 2 — each consumes Picture, emits one artifact
   readme.nu               projects + harness sections, splice into target README
   marketplace.nu          marketplace.json
   report.nu               --report terminal output
-  sync.nu                 rewrite [sections] block in repomap.toml
+  sync.nu                 rewrite [sections] block in orgmap.toml
   manifest.nu             snapshot/load/diff (change tracking)
 
 git_state/                SIDE DOOR — separate small pipeline+emitter for `git`
@@ -123,7 +123,7 @@ To force a refresh: run any non-`--cached` invocation (e.g. `monoregen write`).
 ## Roadmap
 
 - **Autodiscovery**: `monoregen` invoked with no `--config` walks up parent
-  directories until it finds a `repomap.toml` — drops the path arg in most
+  directories until it finds an `orgmap.toml` — drops the path arg in most
   workflows. *Deferred; CLI shape designed to slot it in non-breakingly.*
 - **Multiple output targets**: emit several READMEs from one config (e.g. one
   per workspace as standalone landing pages).
